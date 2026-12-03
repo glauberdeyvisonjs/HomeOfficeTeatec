@@ -18,20 +18,40 @@ function readEvents(file) {
   return JSON.parse(JSON.stringify(events));
 }
 
-for (const file of ['app.js', 'index.js']) {
-  test(`${file}: primeiras vagas seguem o critério aprovado`, () => {
-    const events = readEvents(file);
-    for (const [date, name] of Object.entries({ '2026-10-12': 'Arthur', '2026-10-22': 'Glauber', '2026-10-28': 'Lucas', '2026-11-03': 'Lucas' })) {
-      assert.equal(events[date]?.[0]?.name, name, date);
-    }
+// Renderiza o app.js montando a árvore de elementos e devolve os nomes que aparecem na legenda
+// (os itens da legenda usam o nome da pessoa como `key`).
+function readLegendNames() {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const keys = new Set();
+  const React = {
+    useState: value => [typeof value === 'function' ? value() : value, () => {}],
+    useMemo: callback => callback(),
+    createElement: (type, props, ...children) => {
+      if (props && typeof props.key === 'string') keys.add(props.key);
+      return typeof type === 'function' ? type(Object.assign({}, props, { children })) : { type, props, children };
+    },
+  };
+  vm.runInNewContext(source, {
+    React,
+    ReactDOM: { render() {} },
+    document: { getElementById() {} },
+    localStorage: { getItem: () => null, setItem() {} },
+    window: {},
   });
+  return ['Arthur', 'Glauber', 'Leandro', 'Lucas'].filter(name => keys.has(name));
+}
 
-  test(`${file}: preserva escala base e preenche vagas com equilíbrio sem dias consecutivos`, () => {
+function namesOn(events, dates) {
+  return Object.fromEntries(dates.map(date => [date, events[date]?.map(e => e.name)]));
+}
+
+for (const file of ['app.js', 'index.js']) {
+  test(`${file}: até 18/10/2026 preserva escala base e preenche vagas com equilíbrio sem dias consecutivos`, () => {
     const events = readEvents(file);
     const pattern = ['Arthur', null, 'Glauber', 'Lucas'];
     const extras = { Arthur: 0, Glauber: 0, Lucas: 0 };
     let week = 0;
-    for (let monday = new Date(2026, 1, 23); monday.getFullYear() === 2026; monday.setDate(monday.getDate() + 7), week++) {
+    for (let monday = new Date(2026, 1, 23); monday < new Date(2026, 9, 19); monday.setDate(monday.getDate() + 7), week++) {
       const names = [];
       for (let day = 0; day < 5; day++) {
         const date = new Date(monday);
@@ -59,7 +79,54 @@ for (const file of ['app.js', 'index.js']) {
       }
     }
   });
+
+  test(`${file}: de 19/10 a 30/11/2026 mantém o rodízio contínuo Glauber, Lucas, Arthur`, () => {
+    const events = readEvents(file);
+    const expected = {
+      '2026-10-19': ['Glauber'], '2026-10-20': ['Lucas'], '2026-10-21': ['Arthur'], '2026-10-22': ['Glauber'], '2026-10-23': ['Leandro'],
+      '2026-10-26': ['Lucas'], '2026-10-27': ['Arthur'], '2026-10-28': ['Glauber'], '2026-10-29': ['Lucas'], '2026-10-30': ['Leandro'],
+      '2026-11-23': ['Arthur'], '2026-11-24': ['Glauber'], '2026-11-25': ['Lucas'], '2026-11-26': ['Arthur'], '2026-11-27': ['Leandro'],
+      '2026-11-30': ['Glauber'],
+    };
+    assert.deepEqual(namesOn(events, Object.keys(expected)), expected);
+  });
+
+  test(`${file}: a partir de 01/12/2026 Glauber e Arthur alternam os dias e invertem toda semana`, () => {
+    const events = readEvents(file);
+    const expected = {
+      '2026-11-30': ['Glauber'], '2026-12-01': ['Arthur'], '2026-12-02': ['Glauber'], '2026-12-03': ['Arthur'], '2026-12-04': ['Leandro'],
+      '2026-12-07': ['Arthur'], '2026-12-08': ['Glauber'], '2026-12-09': ['Arthur'], '2026-12-10': ['Glauber'], '2026-12-11': ['Leandro'],
+      '2026-12-14': ['Glauber'], '2026-12-15': ['Arthur'], '2026-12-16': ['Glauber'], '2026-12-17': ['Arthur'], '2026-12-18': ['Leandro'],
+      '2027-01-04': ['Arthur'], '2027-01-05': ['Glauber'], '2027-01-06': ['Arthur'], '2027-01-07': ['Glauber'], '2027-01-08': ['Leandro'],
+    };
+    assert.deepEqual(namesOn(events, Object.keys(expected)), expected);
+  });
+
+  test(`${file}: desde a semana de 30/11/2026 até o fim do ano que vem, cada semana tem 2 dias alternados para Glauber e Arthur e Leandro na sexta`, () => {
+    const events = readEvents(file);
+    const end = new Date(new Date().getFullYear() + 1, 11, 31);
+    let previousMonday;
+    for (let monday = new Date(2026, 10, 30); monday <= end; monday.setDate(monday.getDate() + 7)) {
+      const week = monday.toISOString().slice(0, 10);
+      const names = [0, 1, 2, 3, 4].map(day => {
+        const date = new Date(monday);
+        date.setDate(date.getDate() + day);
+        const key = date.toISOString().slice(0, 10);
+        assert.equal(events[key]?.length, 1, key);
+        return events[key][0].name;
+      });
+      assert.equal(names[4], 'Leandro', week);
+      assert.deepEqual(names.slice(0, 4).sort(), ['Arthur', 'Arthur', 'Glauber', 'Glauber'], week);
+      for (let day = 1; day < 4; day++) assert.notEqual(names[day], names[day - 1], week);
+      if (previousMonday) assert.notEqual(names[0], previousMonday, week);
+      previousMonday = names[0];
+    }
+  });
 }
+
+test('app.js: a legenda mostra só o time atual (Arthur, Glauber e Leandro)', () => {
+  assert.deepEqual(readLegendNames(), ['Arthur', 'Glauber', 'Leandro']);
+});
 
 test('as duas versões geram a mesma escala', () => {
   assert.deepEqual(readEvents('app.js'), readEvents('index.js'));
