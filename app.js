@@ -280,10 +280,17 @@
     return isDivaMode ? p.diva : p.classic;
   }
 
+  // Time do rodízio antigo (até 30/11/2026), usado só para reconstruir a escala passada.
   const participants = [
     { name: "Arthur", color: "bg-blue-500 text-white" },
     { name: "Glauber", color: "bg-emerald-500 text-white" },
     { name: "Lucas", color: "bg-purple-600 text-white" },
+  ];
+
+  // Time atual (legenda): Lucas saiu em dez/2026.
+  const currentTeam = [
+    { name: "Arthur", color: "bg-blue-500 text-white" },
+    { name: "Glauber", color: "bg-emerald-500 text-white" },
   ];
 
   // Lógica antiga (anterior à data de corte).
@@ -296,6 +303,17 @@
 
   // A regra nova de rodízio vale só a partir desta segunda; antes disso vale a escala antiga.
   const NEW_RULE_START = new Date(2026, 9, 19);
+
+  // A partir de 01/12/2026 o time é Glauber e Arthur + Leandro (sexta, fixo).
+  // Um fica em casa seg/qui e o outro ter/sex; quarta os dois estão no escritório;
+  // sexta tem sempre 2 em casa (Leandro + quem está com ter/sex). Os dias se invertem a cada semana.
+  // A âncora é a segunda 30/11 (que já era do Glauber no rodízio antigo): semana de 30/11 =
+  // Glauber seg/qui e Arthur ter/sex; semana de 07/12 = Arthur seg/qui e Glauber ter/sex; e assim por diante.
+  const PAIR_RULE_START = new Date(2026, 10, 30);
+  const pairOrder = [
+    { name: "Glauber", color: "bg-emerald-500 text-white" },
+    { name: "Arthur", color: "bg-blue-500 text-white" },
+  ];
 
   const fixedParticipant = { name: "Leandro", color: "bg-slate-600 text-white" };
 
@@ -371,11 +389,29 @@
       const fillStart = new Date(2026, 9, 12);
       const noHomeOfficeDates = ["2026-10-13"];
       const dayMs = 24 * 3600 * 1000;
+      // Gera sempre até o fim do ano que vem, para o calendário não ficar vazio na virada do ano.
+      const lastYear = new Date().getFullYear() + 1;
       let d = new Date(2026, 1, 23);
       let weekIndex = 0;
-      while (d.getFullYear() <= 2026) {
+      while (d.getFullYear() <= lastYear) {
         const weeks = Math.round((d - anchor) / (7 * dayMs));
-        if (d < NEW_RULE_START) {
+        if (d >= PAIR_RULE_START) {
+          const pairWeeks = Math.round((d - PAIR_RULE_START) / (7 * dayMs));
+          const monThu = pairOrder[pairWeeks % 2];
+          const tueFri = pairOrder[(pairWeeks + 1) % 2];
+          // seg, ter, qua (ninguém), qui, sex (Leandro entra depois, junto com todas as sextas).
+          const weekPlan = [monThu, tueFri, null, monThu, tueFri];
+          for (let dayOffset = 0; dayOffset < 5; dayOffset++) {
+            const person = weekPlan[dayOffset];
+            if (!person) continue;
+            const day = new Date(d);
+            day.setDate(d.getDate() + dayOffset);
+            const dateStr = day.toISOString().split("T")[0];
+            if (noHomeOfficeDates.includes(dateStr)) continue;
+            if (!allEvents[dateStr]) allEvents[dateStr] = [];
+            allEvents[dateStr].push(person);
+          }
+        } else if (d < NEW_RULE_START) {
           for (let dayOffset = 0; dayOffset < 4; dayOffset++) {
             const skipDate = new Date(d);
             skipDate.setDate(d.getDate() + dayOffset);
@@ -550,7 +586,7 @@
           h(
             "div",
             { className: "hidden xl:flex items-center gap-2 text-xs font-medium" },
-            [...participants, fixedParticipant].map(function (p) {
+            [...currentTeam, fixedParticipant].map(function (p) {
               const pTheme = getParticipantTheme(p.name, isDivaMode);
               return h(
                 "div",
@@ -609,7 +645,7 @@
         h(
           "div",
           { className: "xl:hidden flex flex-wrap gap-1.5 text-xs flex-shrink-0" },
-          [...participants, fixedParticipant].map(function (p) {
+          [...currentTeam, fixedParticipant].map(function (p) {
             const pTheme = getParticipantTheme(p.name, isDivaMode);
             return h(
               "div",
