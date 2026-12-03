@@ -280,10 +280,17 @@
     return isDivaMode ? p.diva : p.classic;
   }
 
+  // Time do rodízio antigo (até 30/11/2026), usado só para reconstruir a escala passada.
   const participants = [
     { name: "Arthur", color: "bg-blue-500 text-white" },
     { name: "Glauber", color: "bg-emerald-500 text-white" },
     { name: "Lucas", color: "bg-purple-600 text-white" },
+  ];
+
+  // Time atual (legenda): Lucas saiu em dez/2026.
+  const currentTeam = [
+    { name: "Arthur", color: "bg-blue-500 text-white" },
+    { name: "Glauber", color: "bg-emerald-500 text-white" },
   ];
 
   // Lógica antiga (anterior à data de corte).
@@ -296,6 +303,17 @@
 
   // A regra nova de rodízio vale só a partir desta segunda; antes disso vale a escala antiga.
   const NEW_RULE_START = new Date(2026, 9, 19);
+
+  // A partir de 01/12/2026 o time é Glauber e Arthur + Leandro (sexta, fixo).
+  // Glauber e Arthur ficam em casa juntos nos mesmos 2 dias e no escritório juntos nos outros,
+  // alternando por semana: semana de 30/11 = ter/qui; semana de 07/12 = seg/qua; e assim por diante.
+  // Sexta só Leandro. A segunda 30/11 ainda segue o rodízio contínuo (a regra começa na terça 01/12).
+  const SYNC_RULE_START = new Date(2026, 11, 1);
+  const SYNC_WEEK_ANCHOR = new Date(2026, 10, 30); // segunda da semana em que a regra começa (ter/qui)
+  const syncPair = [
+    { name: "Glauber", color: "bg-emerald-500 text-white" },
+    { name: "Arthur", color: "bg-blue-500 text-white" },
+  ];
 
   const fixedParticipant = { name: "Leandro", color: "bg-slate-600 text-white" };
 
@@ -371,9 +389,11 @@
       const fillStart = new Date(2026, 9, 12);
       const noHomeOfficeDates = ["2026-10-13"];
       const dayMs = 24 * 3600 * 1000;
+      // Gera sempre até o fim do ano que vem, para o calendário não ficar vazio na virada do ano.
+      const lastYear = new Date().getFullYear() + 1;
       let d = new Date(2026, 1, 23);
       let weekIndex = 0;
-      while (d.getFullYear() <= 2026) {
+      while (d.getFullYear() <= lastYear) {
         const weeks = Math.round((d - anchor) / (7 * dayMs));
         if (d < NEW_RULE_START) {
           for (let dayOffset = 0; dayOffset < 4; dayOffset++) {
@@ -406,15 +426,29 @@
             }
           }
         } else {
+          // Rodízio contínuo de 19/10 até a segunda 30/11.
           for (let dayOffset = 0; dayOffset < 4; dayOffset++) {
             const day = new Date(d);
             day.setDate(d.getDate() + dayOffset);
+            if (day >= SYNC_RULE_START) break;
             const dateStr = day.toISOString().split("T")[0];
             if (noHomeOfficeDates.includes(dateStr)) continue;
             const idx = weeks * 4 + dayOffset;
             const person = order[((idx % 3) + 3) % 3];
             if (!allEvents[dateStr]) allEvents[dateStr] = [];
             allEvents[dateStr].push(person);
+          }
+        }
+        if (d >= SYNC_WEEK_ANCHOR) {
+          const syncWeeks = Math.round((d - SYNC_WEEK_ANCHOR) / (7 * dayMs));
+          const homeDays = syncWeeks % 2 === 0 ? [1, 3] : [0, 2]; // ter/qui ou seg/qua
+          for (const dayOffset of homeDays) {
+            const day = new Date(d);
+            day.setDate(d.getDate() + dayOffset);
+            const dateStr = day.toISOString().split("T")[0];
+            if (noHomeOfficeDates.includes(dateStr)) continue;
+            if (!allEvents[dateStr]) allEvents[dateStr] = [];
+            allEvents[dateStr].push(...syncPair);
           }
         }
         const friday = new Date(d);
@@ -550,7 +584,7 @@
           h(
             "div",
             { className: "hidden xl:flex items-center gap-2 text-xs font-medium" },
-            [...participants, fixedParticipant].map(function (p) {
+            [...currentTeam, fixedParticipant].map(function (p) {
               const pTheme = getParticipantTheme(p.name, isDivaMode);
               return h(
                 "div",
@@ -609,7 +643,7 @@
         h(
           "div",
           { className: "xl:hidden flex flex-wrap gap-1.5 text-xs flex-shrink-0" },
-          [...participants, fixedParticipant].map(function (p) {
+          [...currentTeam, fixedParticipant].map(function (p) {
             const pTheme = getParticipantTheme(p.name, isDivaMode);
             return h(
               "div",
