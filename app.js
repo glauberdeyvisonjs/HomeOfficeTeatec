@@ -286,6 +286,12 @@
     { name: "Lucas", color: "bg-purple-600 text-white" },
   ];
 
+  // Time atual (legenda): Lucas saiu do time em 01/12/2026.
+  const currentTeam = [
+    { name: "Arthur", color: "bg-blue-500 text-white" },
+    { name: "Glauber", color: "bg-emerald-500 text-white" },
+  ];
+
   // Lógica antiga (anterior à data de corte).
   const rotationPattern = [
     { name: "Arthur", color: "bg-blue-500 text-white" },
@@ -296,6 +302,9 @@
 
   // A regra nova de rodízio vale só a partir desta segunda; antes disso vale a escala antiga.
   const NEW_RULE_START = new Date(2026, 9, 19);
+
+  // A partir desta data o Lucas sai do rodízio: os dias que seriam dele ficam sem home office.
+  const LUCAS_EXIT = new Date(2026, 11, 1);
 
   const fixedParticipant = { name: "Leandro", color: "bg-slate-600 text-white" };
 
@@ -413,6 +422,7 @@
             if (noHomeOfficeDates.includes(dateStr)) continue;
             const idx = weeks * 4 + dayOffset;
             const person = order[((idx % 3) + 3) % 3];
+            if (person.name === "Lucas" && day >= LUCAS_EXIT) continue;
             if (!allEvents[dateStr]) allEvents[dateStr] = [];
             allEvents[dateStr].push(person);
           }
@@ -550,7 +560,7 @@
           h(
             "div",
             { className: "hidden xl:flex items-center gap-2 text-xs font-medium" },
-            [...participants, fixedParticipant].map(function (p) {
+            [...currentTeam, fixedParticipant].map(function (p) {
               const pTheme = getParticipantTheme(p.name, isDivaMode);
               return h(
                 "div",
@@ -609,7 +619,7 @@
         h(
           "div",
           { className: "xl:hidden flex flex-wrap gap-1.5 text-xs flex-shrink-0" },
-          [...participants, fixedParticipant].map(function (p) {
+          [...currentTeam, fixedParticipant].map(function (p) {
             const pTheme = getParticipantTheme(p.name, isDivaMode);
             return h(
               "div",

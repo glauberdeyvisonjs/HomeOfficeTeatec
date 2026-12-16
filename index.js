@@ -289,6 +289,12 @@ const App = () => {
     { name: "Lucas", color: "bg-purple-600 text-white" },
   ];
 
+  // Time atual (legenda): Lucas saiu do time em 01/12/2026.
+  const currentTeam = [
+    { name: "Arthur", color: "bg-blue-500 text-white" },
+    { name: "Glauber", color: "bg-emerald-500 text-white" },
+  ];
+
   const rotationPattern = [
     { name: "Arthur", color: "bg-blue-500 text-white" },
     null,
@@ -297,6 +303,9 @@ const App = () => {
   ];
 
   const NEW_RULE_START = new Date(2026, 9, 19);
+
+  // A partir desta data o Lucas sai do rodízio: os dias que seriam dele ficam sem home office.
+  const LUCAS_EXIT = new Date(2026, 11, 1);
 
   const fixedParticipant = {
     name: "Leandro",
@@ -359,6 +368,7 @@ const App = () => {
           if (noHomeOfficeDates.includes(dateStr)) continue;
           const idx = weeks * 4 + dayOffset;
           const person = order[((idx % 3) + 3) % 3];
+          if (person.name === "Lucas" && day >= LUCAS_EXIT) continue;
           if (!allEvents[dateStr]) allEvents[dateStr] = [];
           allEvents[dateStr].push(person);
         }
@@ -514,7 +524,7 @@ const App = () => {
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           {/* Legenda Desktop */}
           <div className="hidden xl:flex items-center gap-2 text-xs font-medium">
-            {[...participants, fixedParticipant].map((p) => {
+            {[...currentTeam, fixedParticipant].map((p) => {
               const pTheme = getParticipantTheme(p.name, isDivaMode);
               return (
                 <div
@@ -571,7 +581,7 @@ const App = () => {
       <main className="p-3 sm:p-6 max-w-7xl mx-auto flex flex-col gap-4">
         {/* Legenda Mobile */}
         <div className="xl:hidden flex flex-wrap gap-1.5 text-xs">
-          {[...participants, fixedParticipant].map((p) => {
+          {[...currentTeam, fixedParticipant].map((p) => {
             const pTheme = getParticipantTheme(p.name, isDivaMode);
             return (
               <div
@@ -792,7 +802,7 @@ const App = () => {
                   Rodízio
                 </span>
                 <span>
-                  Segunda a Quinta: rodízio Glauber, Lucas e Arthur.
+                  Segunda a Quinta: rodízio Glauber, Lucas e Arthur. Desde 01/12, sem o Lucas: os dias dele ficam sem home office.
                 </span>
               </li>
             </ul>
